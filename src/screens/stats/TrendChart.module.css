@@ -20,6 +20,18 @@
   stroke-dasharray: 3 6;
 }
 
+/* 格線的級距金額：小字、淡色，描一圈卡片底色讓折線穿過時仍讀得到 */
+.gridLabel {
+  font-family: var(--f-num);
+  font-weight: 600;
+  font-size: 9px;
+  fill: var(--c-text-4);
+  stroke: var(--c-card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
 /* §6：支出下方淡色面積（原型 #B7A6E5、不透明度 .2） */
 .area {
   fill: var(--c-primary);

@@ -71,3 +71,17 @@ describe('TrendChart 的邊界情況', () => {
     expect(points).not.toMatch(/NaN/);
   });
 });
+
+describe('TrendChart 的金額級距線', () => {
+  it('格線旁標出級距金額，畫到蓋住最大值的那一級', () => {
+    // 最大值是收入 $50 → 每格 $20，畫到 $60
+    render(<TrendChart points={THREE} drawKey="month" />);
+    const labels = screen.getAllByTestId('trend-tick').map((n) => n.textContent);
+    expect(labels).toEqual(['$20', '$40', '$60']);
+  });
+
+  it('完全沒有資料時不標金額', () => {
+    render(<TrendChart points={pts(['W1', 0, 0], ['W2', 0, 0])} drawKey="month" />);
+    expect(screen.queryAllByTestId('trend-tick')).toHaveLength(0);
+  });
+});

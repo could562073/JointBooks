@@ -2,7 +2,7 @@ import type { TrendPoint } from '../../domain/aggregate';
 import { DUR, EASE } from '../../lib/motion';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import {
-  areaPath, chartPoints, gridLines, pathLength, polyline, seriesMax, VIEW,
+  areaPath, chartPoints, GRID_Y, pathLength, polyline, seriesMax, valueScale, VIEW,
 } from './trendGeometry';
 import styles from './TrendChart.module.css';
 
@@ -24,10 +24,12 @@ export function TrendChart({ points, drawKey, currentLabel }: Props) {
 
   const expense = points.map((p) => p.expenseCents);
   const income = points.map((p) => p.incomeCents);
-  const max = seriesMax(expense, income);
-  const ePts = chartPoints(expense, max);
-  const iPts = chartPoints(income, max);
-  const lines = gridLines();
+  const scale = valueScale(seriesMax(expense, income));
+  const ePts = chartPoints(expense, scale.top);
+  const iPts = chartPoints(income, scale.top);
+  // 有資料就照金額級距畫線；完全沒資料時保留原型的三條裝飾線
+  const lines: number[] = scale.ticks.length > 0 ? scale.ticks.map((t) => t.y) : [...GRID_Y];
+  const topLine = Math.min(...lines);
 
   // MOTION #11：stroke-dashoffset 100%→0。長度自己算，不必碰 DOM
   const len = pathLength(ePts);
@@ -41,7 +43,7 @@ export function TrendChart({ points, drawKey, currentLabel }: Props) {
         role="img"
         aria-label="收支趨勢"
       >
-        {/* 背後的水平淡色虛線，純裝飾，跟資料無關所以不用帶 drawKey。原型是整條橫過去 */}
+        {/* 背後的水平淡色虛線（原型是整條橫過去），有資料時每條是一個金額級距 */}
         {lines.map((y) => (
           <line
             key={y}
@@ -54,7 +56,7 @@ export function TrendChart({ points, drawKey, currentLabel }: Props) {
         {currentLabel && ePts.length > 0 && (
           <line
             x1={ePts[ePts.length - 1]!.x} x2={ePts[ePts.length - 1]!.x}
-            y1={lines[0]} y2={VIEW.areaBase}
+            y1={topLine} y2={VIEW.areaBase}
             className={styles.currentGuide}
             data-testid="trend-current-guide"
           />
@@ -101,6 +103,18 @@ export function TrendChart({ points, drawKey, currentLabel }: Props) {
             );
           })}
         </g>
+
+        {/* 級距金額標在格線左端上方；畫在折線之後，外框描一圈卡片底色，線穿過時仍讀得到 */}
+        {scale.ticks.map((t) => (
+          <text
+            key={t.cents}
+            x={0} y={t.y - 3}
+            className={styles.gridLabel}
+            data-testid="trend-tick"
+          >
+            {t.label}
+          </text>
+        ))}
       </svg>
 
       <div className={styles.axis} data-testid="trend-axis">
