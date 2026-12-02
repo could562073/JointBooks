@@ -1,11 +1,13 @@
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollThumb, TAB_BAR_INSET } from '../../components/ScrollThumb';
 import { SegmentedControl, type Segment } from '../../components/SegmentedControl';
 import { budgetRows, comparePrevious, totalsIn, trendSeries } from '../../domain/aggregate';
 import { rangeOf } from '../../domain/date';
 import { formatCadWhole } from '../../domain/money';
 import type { Dimension } from '../../domain/types';
+import { DUR } from '../../lib/motion';
 import { selectedDate as selectedDateOf, useLedger } from '../../store/useLedger';
+import { useMonthSwipe } from '../daily/useMonthSwipe';
 import { BudgetList } from './BudgetList';
 import { OverviewCard } from './OverviewCard';
 import { balanceTitle, budgetTotal, periodSpan, periodWord } from './statsLabels';
@@ -24,6 +26,10 @@ const DIMENSIONS: readonly Segment<Dimension>[] = [
  *
  * 錨點用日常頁的選中日，不是今天——使用者在月曆上挑了一天再切到統計頁時，
  * 看的應該是那一天所在的期間。
+ *
+ * 內容區左右滑換期間（使用者要求）：往右滑看上一週／月／年，往左滑看下一期。
+ * 挪的就是那個選中日，所以回到日常頁時月曆也停在同一個月份。
+ * 手勢沿用日常頁的換月手勢（同一組門檻與跟手淡出），垂直捲動不受影響。
  */
 export function StatsScreen() {
   const dimension = useLedger((s) => s.dimension);
@@ -32,6 +38,18 @@ export function StatsScreen() {
   const categories = useLedger((s) => s.categories);
   const today = useLedger((s) => s.today);
   const anchor = useLedger(selectedDateOf);
+  const shiftPeriod = useLedger((s) => s.shiftPeriod);
+
+  // 換期間後從來的方向滑入，跟日常頁換月一樣；計數器當 key 讓同方向連續換也會重播
+  const [slide, setSlide] = useState<{ dir: -1 | 1; seq: number }>({ dir: 1, seq: 0 });
+  const shift = useCallback(
+    (delta: number) => {
+      shiftPeriod(dimension, delta);
+      setSlide((s) => ({ dir: delta < 0 ? -1 : 1, seq: s.seq + 1 }));
+    },
+    [shiftPeriod, dimension]
+  );
+  const swipe = useMonthSwipe(shift);
 
   const range = useMemo(() => rangeOf(dimension, anchor), [dimension, anchor]);
   const totals = useMemo(
@@ -75,6 +93,20 @@ export function StatsScreen() {
           />
         </div>
 
+        <div
+          key={slide.seq}
+          className={`${styles.sliding} ${slide.seq === 0 ? '' : slide.dir > 0 ? styles.fromRight : styles.fromLeft}`}
+          style={{
+            ['--slide' as string]: `${DUR.slide}ms`,
+            touchAction: swipe.touchAction,
+            // 跟手期間直接吃位移，關掉進場動畫免得兩者打架
+            transform: swipe.dragging ? `translate3d(${swipe.offset}px, 0, 0)` : undefined,
+            opacity: swipe.dragging ? swipe.opacity : undefined,
+            animation: swipe.dragging ? 'none' : undefined,
+          }}
+          data-testid="stats-period"
+          {...swipe.handlers}
+        >
         <OverviewCard
           totals={totals}
           title={balanceTitle(dimension, range, today)}
@@ -111,6 +143,7 @@ export function StatsScreen() {
           </div>
           <BudgetList rows={budgets} fillKey={dimension} />
         </section>
+        </div>
       </div>
     </div>
   );

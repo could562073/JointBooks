@@ -137,3 +137,42 @@ describe('StatsScreen 的數字', () => {
     expect(yearly).toContain('$25,200');
   });
 });
+
+describe('StatsScreen 左右滑換期間', () => {
+  function swipe(dx: number) {
+    const el = screen.getByTestId('stats-period');
+    fireEvent.pointerDown(el, { pointerId: 1, clientX: 200, clientY: 100 });
+    fireEvent.pointerMove(el, { pointerId: 1, clientX: 200 + dx / 2, clientY: 100 });
+    fireEvent.pointerMove(el, { pointerId: 1, clientX: 200 + dx, clientY: 100 });
+    fireEvent.pointerUp(el, { pointerId: 1, clientX: 200 + dx, clientY: 100 });
+  }
+
+  it('月：往左滑看下個月，往右滑回上個月；日常頁的月份跟著換', () => {
+    render(<StatsScreen />);
+    swipe(-200);
+    expect([s().year, s().month]).toEqual([2026, 9]);
+    swipe(200);
+    swipe(200);
+    expect([s().year, s().month]).toEqual([2026, 7]);
+  });
+
+  it('年：一次挪一整年', () => {
+    useLedger.setState({ dimension: 'year' });
+    render(<StatsScreen />);
+    swipe(200);
+    expect([s().year, s().month]).toEqual([2025, 8]);
+  });
+
+  it('週：一次挪七天，跨月時日常頁的月份也換過去', () => {
+    useLedger.setState({ dimension: 'week' });
+    render(<StatsScreen />);
+    swipe(200);
+    expect([s().year, s().month, s().selectedDay]).toEqual([2026, 7, 30]);
+  });
+
+  it('沒滑過門檻就不換', () => {
+    render(<StatsScreen />);
+    swipe(-20);
+    expect([s().year, s().month]).toEqual([2026, 8]);
+  });
+});

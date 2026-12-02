@@ -71,3 +71,29 @@ test('日常頁選了別月的某一天：統計頁的期間是那一天所在�
   const prev = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).getMonth() + 1;
   await expect(page.getByTestId('overview-period')).toContainText(`${prev}/1 ~ ${prev}/`);
 });
+
+test('統計頁左右滑換月，回到日常頁月份跟著換', async ({ page }) => {
+  await openApp(page);
+  await goStats(page);
+  await settle(page);
+  const title = page.getByTestId('overview-card');
+  const before = await title.textContent();
+
+  const box = (await page.getByTestId('stats-period').boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + 60;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) { await page.mouse.move(x + i * 10, y); await page.waitForTimeout(8); }
+  await page.mouse.up();
+  await settle(page);
+
+  // 往右滑是上個月：標題從「本月結餘」變成「當月結餘」
+  await expect(title).toContainText('當月結餘');
+  expect(await title.textContent()).not.toBe(before);
+
+  await page.getByTestId('tab-daily').click();
+  const now = new Date();
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  await expect(page.getByTestId('month-title')).toContainText(`${prev.getMonth() + 1}`);
+});

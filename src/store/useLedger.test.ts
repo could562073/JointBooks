@@ -47,6 +47,26 @@ describe('月份導覽（§4）', () => {
     s().goMonth(1);                      // → 2 月
     expect(s().selectedDay).toBe(28);
   });
+
+  it('shiftPeriod 週：前後挪七天，跨月跨年時月份跟著換', () => {
+    s().setMonth(2026, 11);
+    s().selectDay(29);
+    s().shiftPeriod('week', 1);
+    expect(selectedDate(s())).toBe('2027-01-05');
+    s().shiftPeriod('week', -1);
+    expect(selectedDate(s())).toBe('2026-12-29');
+  });
+
+  it('shiftPeriod 月／年：挪一個月或十二個月，日期夾到月底', () => {
+    s().setMonth(2026, 0);
+    s().selectDay(31);
+    s().shiftPeriod('month', 1);
+    expect(selectedDate(s())).toBe('2026-02-28');
+    s().setMonth(2028, 1);
+    s().selectDay(29);
+    s().shiftPeriod('year', -1);
+    expect(selectedDate(s())).toBe('2027-02-28');
+  });
 });
 
 describe('紀錄操作', () => {

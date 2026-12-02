@@ -46,6 +46,8 @@ export type LedgerState = {
   /** 跨過午夜：換成新的一天；原本停在（舊的）今天就跟著換過去 */
   refreshToday(): void;
   setDimension(d: Dimension): void;
+  /** 統計頁左右滑：依維度把選中日往前／後挪一週、一個月或一年，日常頁的月份跟著換 */
+  shiftPeriod(dim: Dimension, delta: number): void;
   addTxn(i: NewTxnInput): Promise<void>;
   updateTxn(id: string, p: Partial<NewTxnInput>): Promise<void>;
   deleteTxn(id: string): Promise<void>;
@@ -132,6 +134,17 @@ export const useLedger = create<LedgerState>((set, get) => ({
   },
 
   setDimension(dimension) { set({ dimension }); },
+
+  shiftPeriod(dim, delta) {
+    if (dim === 'week') {
+      const { year, month, selectedDay } = get();
+      const d = new Date(year, month, selectedDay + 7 * delta);
+      set({ year: d.getFullYear(), month: d.getMonth(), selectedDay: d.getDate() });
+      return;
+    }
+    // 月、年都交給 goMonth：跨年進退與日期夾到月底（2/29 → 2/28）都已處理
+    get().goMonth(dim === 'year' ? 12 * delta : delta);
+  },
 
   async addTxn(input) {
     const t = await ledgerRepo.addTxn(input);
